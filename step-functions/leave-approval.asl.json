@@ -1,0 +1,138 @@
+{
+  "Comment": "LeaveFlow Multi-Level Approval Workflow (<=5d Manager only; >5d Manager -> HR Admin; 48h timeout)",
+  "StartAt": "WaitForManagerApproval",
+  "States": {
+    "WaitForManagerApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 172800,
+      "Parameters": {
+        "FunctionName": "${DecisionLambdaArn}",
+        "Payload": {
+          "mode": "NOTIFY_APPROVER",
+          "stage": "MANAGER",
+          "taskToken.$": "$$.Task.Token",
+          "request.$": "$"
+        }
+      },
+      "ResultPath": "$.managerResult",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkTimedOut"
+        },
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkRejectedByApprover"
+        }
+      ],
+      "Next": "CheckManagerDecision"
+    },
+    "CheckManagerDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.managerResult.decision",
+          "StringEquals": "REJECTED",
+          "Next": "MarkRejectedByApprover"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.managerResult.decision",
+              "StringEquals": "APPROVED"
+            },
+            {
+              "Variable": "$.requires_hr_approval",
+              "BooleanEquals": true
+            }
+          ],
+          "Next": "WaitForHRApproval"
+        }
+      ],
+      "Default": "FinalizeApproval"
+    },
+    "WaitForHRApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 172800,
+      "Parameters": {
+        "FunctionName": "${DecisionLambdaArn}",
+        "Payload": {
+          "mode": "NOTIFY_APPROVER",
+          "stage": "HR",
+          "taskToken.$": "$$.Task.Token",
+          "request.$": "$"
+        }
+      },
+      "ResultPath": "$.hrResult",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkTimedOut"
+        },
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkRejectedByApprover"
+        }
+      ],
+      "Next": "CheckHRDecision"
+    },
+    "CheckHRDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.hrResult.decision",
+          "StringEquals": "APPROVED",
+          "Next": "FinalizeApproval"
+        }
+      ],
+      "Default": "MarkRejectedByApprover"
+    },
+    "FinalizeApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${FinalizeLambdaArn}",
+        "Payload": {
+          "action": "APPROVE",
+          "request.$": "$"
+        }
+      },
+      "OutputPath": "$.Payload",
+      "End": true
+    },
+    "MarkRejectedByApprover": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${FinalizeLambdaArn}",
+        "Payload": {
+          "action": "REJECT",
+          "reason": "Rejected during approval workflow",
+          "request.$": "$"
+        }
+      },
+      "OutputPath": "$.Payload",
+      "End": true
+    },
+    "MarkTimedOut": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${FinalizeLambdaArn}",
+        "Payload": {
+          "action": "REJECT",
+          "reason": "Auto-rejected due to approver inaction after 48 hours",
+          "request.$": "$"
+        }
+      },
+      "OutputPath": "$.Payload",
+      "End": true
+    }
+  }
+}

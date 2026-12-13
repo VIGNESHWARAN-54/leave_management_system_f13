@@ -1,0 +1,23 @@
+{
+  "name": "leave-management-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Cloud-native Leave Management System frontend (React + Vite) designed for S3 static hosting, Cognito auth, and API Gateway + Step Functions backend",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^8.4.2"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
+  }
+}

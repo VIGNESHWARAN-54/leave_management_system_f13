@@ -1,0 +1,15 @@
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.env
+
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/.build/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+terraform/terraform.tfvars
+/terraform
+/Doc
+/README.md
